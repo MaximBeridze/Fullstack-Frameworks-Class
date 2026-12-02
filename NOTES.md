@@ -148,7 +148,7 @@ For the force-dynamic experiment, the build changed to ƒ /movies. I observed mu
 
 The browser-rendered list does not make the entire /movies-client route dynamic on the server. Its loading screen can still be prerendered.
 
-Current implementation note: /movies-client still fetches /movies.json from public/. Section G's switch to the Movie API and its error handling have not yet been implemented. Its CSR strategy already exists, but the API comparison is pending.
+
 
 ### 2. API calls during the clean Section E build
 
@@ -176,3 +176,36 @@ Suspense reduced the first-byte time from 2.630693 seconds to 0.107606 seconds b
 With Promise.all, total time fell to 1.603156 seconds and the first byte remained quick at 0.097207 seconds. The requests are independent, so they can start together. Waiting for both then takes approximately the slower request's duration rather than their combined durations.
 
 Suspense improved the first byte. Promise.all improved total time. The small first-byte difference between the two streaming measurements is not enough on its own to attribute a further improvement to parallel fetching.
+
+### Part G: Browser-side API comparison
+
+/movies-client now fetches /api/movies directly from the browser using NEXT_PUBLIC_MOVIES_API_URL. I found the request with a browser user agent in the API terminal. The variable is public configuration, not a secret.
+
+The fetch runs inside useEffect after the component mounts. The initial prerendered HTML contains "Loading movies..." rather than the movie list. The titles are added after the browser receives the response. In contrast, /movies includes the titles in the HTML generated on the server.
+
+The page checks res.ok and catches failed requests, setting the failed state to display an error message. It imports only the Movie type from the server-only data layer. The unused public/movies.json file has been deleted.
+
+### 4. Part H: API outage observations
+
+I stopped the Movie API while keeping the production Next.js app running, then checked the pages.
+
+| Page | What I observed | Why |
+|---|---|---|
+| /movies | The page still displayed all six movies and its render timestamp. | ISR could serve the last successfully generated page. If regeneration cannot reach the API, the last good version remains available. |
+| /movies/2 | Inception's title, details, timestamp, and shortlist button were still displayed. | This detail page was prerendered with SSG and served without needing a new API response. |
+| / | The heading and "Counting the votes..." fallback flashed briefly, then the default server-error screen appeared: "This page couldn't load." The fallback was so brief that capturing it required timing a screenshot during refresh. | The top-three component uses uncached requests, so it needs the live API. A stopped local server can refuse the connection immediately; the API's simulated delay never runs. Suspense provides a loading fallback, not an error boundary. The error boundary under app/movies does not cover the home page. |
+| /movies-client | The page displayed "The movies could not be loaded. Is the Movie API running?" | The browser's direct API request failed. Its catch handler set failed to true, so the component displayed its error message. |
+
+The brief fallback was an observation, not a measured 1 ms duration. There is no minimum display time for the Suspense fallback.
+
+The screenshots do not establish an HTTP status code or the exact terminal error. Those should be checked separately rather than inferred from the visible error screen.
+
+### Outage build and recovery check
+
+The earlier Part B test showed that building with the API stopped failed with ECONNREFUSED 127.0.0.1:4001 while generateStaticParams fetched the movie list. Restarting the API allowed the build to succeed.
+
+For Part H, I ran npm run build with the API stopped. Compilation and TypeScript checking passed, but the build failed while prerendering /movies with "TypeError: fetch failed" caused by "connect ECONNREFUSED 127.0.0.1:4001". The final message reported an export error on /movies/page and build worker exit code 1.
+
+This differs from serving an existing successful build: ISR can keep serving a previously generated page during an outage, while a build that needs a fresh API response cannot finish generating that page.
+
+After restarting the API, I ran npm run build again and it succeeded. This completed the Part H recovery check.
