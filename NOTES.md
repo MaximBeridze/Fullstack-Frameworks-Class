@@ -2,7 +2,7 @@
 
 In which file are the <html> and <body> tags?
 
-    You can see the html and body tags when you right click and press on "View Source" in the browser on the localhost page
+    app/layout.tsx defines the <html> and <body> tags in the root layout.
 
 Which file renders the page at /?
 
@@ -10,11 +10,11 @@ Which file renders the page at /?
 
 Which folder is for images and other static files, and how do you reference them?
 
-    public/ - reference them by calling the file name as the server already knows where to look
+    Put static files in public/ and reference them from the site root: public/poster.png is available at /poster.png.
 
 What is tsconfig.json doing in your project?
 
-    Manages typescript configurations
+    It configures TypeScript type checking, module resolution, JSX, path aliases, and which files belong to the project.
 
 What does @/* mean in tsconfig.json? Write an import that uses it.
 
@@ -25,7 +25,7 @@ What does @/* mean in tsconfig.json? Write an import that uses it.
 
 What does app/layout.tsx import from next/font/google, and what does Next.js do with it at build time?
 
-    it imports Geist and Geist-mono - at build time Next.js downloads both fonts and bundles them as self-hosted static assets.
+    It imports Geist and Geist_Mono. At build time, Next.js downloads the fonts and bundles them as self-hosted static assets.
 
 What’s the difference between layout.tsx and page.tsx?
 
@@ -33,7 +33,7 @@ What’s the difference between layout.tsx and page.tsx?
 
 Where would you put a navbar that appears on every page?
 
-    At the top of the page
+    In app/layout.tsx, above {children}, so the navbar is shared by every page.
 
 What is globals.css for, and where is it imported?
 
@@ -41,7 +41,7 @@ What is globals.css for, and where is it imported?
 
 What is AGENTS.md, and does your app need it to run?
 
-    Its a markdown file with instructions for AI agents to run. The project doesn't need it to function.
+    It is a Markdown file with project instructions for AI coding agents. The app does not need it to build or run.
 
 ------------------------------------------------
 
@@ -93,13 +93,86 @@ Under `npm run dev`, "Loading the movies..." appears when you open `/movies/2`. 
 
 ------------------------
 
+**Lab 4, part 1**
+
+### 1. API calls during the Part 1 build
+
+For the fresh build described in Part 1, the seven expected calls are one GET to /api/movies to obtain the IDs in generateStaticParams, then one GET to each of /api/movies/1 through /api/movies/6.
+
+generateMetadata and MoviePage both call getMovie with the same URL and fetch options. Next.js memoizes matching GET requests during rendering, so those two uses do not require two API calls for the same movie.
+
+This is the Part 1 baseline. Part 2 introduces different fetch options, so its request count is explained separately below.
+
+### 2. The dummy API key experiment
+
+In the handout's experiment, the expected result is that the dummy value abc123 is absent from the browser JavaScript but present in the generated movie-page HTML. Anyone who receives that HTML can read it, including through View Source. Not being in the JavaScript bundle does not make a rendered value private.
+
+A secret should be read and used inside a server-only module, for example to authenticate an outgoing API request. It should not be rendered, passed to a Client Component, or placed in a NEXT_PUBLIC_ variable.
+
+This describes the supplied experiment; no local observation of the key test was recorded in these notes.
+
+### 3. Why the two Server/Client boundary errors happen
+
+An ordinary callback from the Server Component cannot be serialized as data for the Client Component. The button's click handler should be defined inside the Client Component; the server can pass serializable data such as movieTitle. This experiment does not use a Server Function.
+
+A Client Component also cannot import and use our server-only data layer. The server-only marker makes Next.js reject that dependency during the build. Fetch on the server and pass the result as data, or have the browser fetch a public API directly. An import type is safe because it disappears when TypeScript is compiled.
+
+These are the explanations for the intentional breaks, not a record that all three breaks were tested.
+
+------------------------
+
 **Lab 4, part 2**
 
-### Part E: Rendering predictions
+### Part E: Rendering predictions and actual results
 
-| Page | Fetch option | Expected build output |
-|---|---|---|
-| /movies | `next: { revalidate: 10 }` | ○ Static with a 10s revalidation interval (ISR): generated during the build, then eligible for background regeneration after 10 seconds when requested. |
-| /movies/[id] | `cache: "force-cache"` | ● SSG for each movie returned by `generateStaticParams`: detail pages are generated during the build and use cached API responses. |
+| Page | Fetch option | Prediction | Actual build result |
+|---|---|---|---|
+| /movies | `next: { revalidate: 10 }` | Prerendered with ISR and a 10-second revalidation interval | ○ with Revalidate 10s and Expire 1y |
+| /movies/[id] | `cache: "force-cache"` with generateStaticParams | SSG for each known movie ID | ● for the six movie pages |
 
-These predictions assume the Part E changes are applied: remove `force-dynamic` from the list page, and use `force-cache` in the detail page's data requests.
+The list uses ISR because the catalogue can tolerate a short delay before updates appear. It serves a generated page quickly and can regenerate it in the background when a request arrives after the revalidation interval. Ten seconds is not a timer that refreshes the page without any traffic.
+
+The detail pages use SSG because their content can be generated during the build. dynamicParams = false makes unknown movie IDs return a 404.
+
+For the force-dynamic experiment, the build changed to ƒ /movies. I observed multiple page-render messages in the application terminal but fewer calls in the API terminal. In this experiment, page rendering and data caching were separate: rendering again did not necessarily mean fetching fresh data. The temporary force-dynamic line was removed afterward, restoring ISR.
+
+### 1. Strategy of each page
+
+| Page | Strategy | Build symbol | Why it fits |
+|---|---|---|---|
+| / | SSR with streaming | ƒ | The top-three list and vote timestamp use no-store requests for fresh data. Suspense lets the title and fallback arrive before the list. |
+| /movies | ISR | ○ with 10s | The movie catalogue can be served from a generated page and refreshed in the background. |
+| /movies/[id] | SSG | ● for each known ID | Individual movie details are generated in advance using generateStaticParams and force-cache. |
+| /movies-client | CSR for the movie list, with an initially prerendered loading screen | ○ for the initial page | The list is fetched after the browser mounts the component. The initial HTML contains the loading state rather than the movie titles. |
+| /about | Static prerendering | ○ | The informational content does not require a request-time fetch. |
+
+The browser-rendered list does not make the entire /movies-client route dynamic on the server. Its loading screen can still be prerendered.
+
+Current implementation note: /movies-client still fetches /movies.json from public/. Section G's switch to the Movie API and its error handling have not yet been implemented. Its CSR strategy already exists, but the API comparison is pending.
+
+### 2. API calls during the clean Section E build
+
+The eight expected calls at this stage are:
+
+- Two GET requests to /api/movies: one from generateStaticParams with force-cache, and one from the list page with revalidate: 10. Their cache options differ.
+- Six detail requests, one for each of /api/movies/1 through /api/movies/6.
+
+For each detail page, generateMetadata and the page use the same URL and options, so the matching GET requests are deduplicated.
+
+This count refers to the Section E exercise after clearing .next/cache. A later build can reuse cached responses and make fewer calls. Adding the no-store home page means its live data is fetched when the home page is requested.
+
+### 3. Part F: Streaming and parallel requests
+
+| Version | First byte (seconds) | Total (seconds) |
+|---|---:|---:|
+| Sequential, without Suspense | 2.630693 | 2.631391 |
+| Sequential, with Suspense | 0.107606 | 2.642837 |
+| Parallel, with Suspense | 0.097207 | 1.603156 |
+
+Without Suspense, the first byte and total time were almost identical: about 2.63 seconds. The response waited for the sequential movie and vote requests. This matches the API's approximately 1-second movie request followed by its 1.5-second votes request.
+
+Suspense reduced the first-byte time from 2.630693 seconds to 0.107606 seconds by allowing the heading and "Counting the votes..." fallback to arrive before the results. The total stayed around 2.64 seconds: streaming improved when the response started, not the speed of the underlying requests.
+
+With Promise.all, total time fell to 1.603156 seconds and the first byte remained quick at 0.097207 seconds. The requests are independent, so they can start together. Waiting for both then takes approximately the slower request's duration rather than their combined durations.
+
+Suspense improved the first byte. Promise.all improved total time. The small first-byte difference between the two streaming measurements is not enough on its own to attribute a further improvement to parallel fetching.
