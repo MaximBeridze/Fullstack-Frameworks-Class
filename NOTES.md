@@ -209,3 +209,21 @@ For Part H, I ran npm run build with the API stopped. Compilation and TypeScript
 This differs from serving an existing successful build: ISR can keep serving a previously generated page during an outage, while a build that needs a fresh API response cannot finish generating that page.
 
 After restarting the API, I ran npm run build again and it succeeded. This completed the Part H recovery check.
+
+------------------------
+
+**Lab 5, part 1**
+
+### 1. Why does /api/movies/abc return 400, but /api/movies/99 return 404?
+
+The ID must be a positive whole number. The value abc does not fit that format, so the API returns 400 Bad Request. The value 99 has a valid format, but no movie with that ID exists, so it returns 404 Not Found. This tells the client whether the input is invalid or the requested resource is missing.
+
+### 2. Why does TopMovies call getVotes() directly instead of fetching its own API?
+
+TopMovies is a Server Component, so it can call the server-only data layer directly. Fetching the app's own API would add an unnecessary HTTP request to reach the same getVotes() function. Calling the API does not inherently make the data stale; freshness depends on the rendering and caching strategy.
+
+### 3. Why are the public API-address variable and CORS setup no longer needed, and why does POST return 405?
+
+The browser now fetches the relative URL /api/movies. It uses the same scheme, host, and port as the page, so the browser supplies the origin automatically. We no longer need NEXT_PUBLIC_MOVIES_API_URL or CORS permissions for a separate server on port 4001.
+
+POST /api/movies returns 405 Method Not Allowed because the route exists but only exports a GET handler. There is no POST handler for that endpoint at this stage.

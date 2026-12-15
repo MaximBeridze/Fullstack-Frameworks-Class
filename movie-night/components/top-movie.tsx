@@ -3,10 +3,10 @@ import Link from "next/link";
 
 export async function TopMovies() {
 
-  const [movies, { votes, countedAt }] = await Promise.all([
-    getMovies({ cache: "no-store", }),
-    getVotes({ cache: "no-store" }),
-  ]);
+const [movies, { votes, countedAt }] = await Promise.all([
+  getMovies(),
+  getVotes(),
+]);
 
   const top = [...votes]
     .sort((a, b) => {

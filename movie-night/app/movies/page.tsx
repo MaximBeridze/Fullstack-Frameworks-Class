@@ -7,14 +7,11 @@ export const metadata: Metadata = {
   description: "The movies you can vote for",
 };
 
-export default async function MoviesPage() {
-  
-  const movies = await getMovies({
-    next: {
-      revalidate: 10,
-    },
-  });
+export const revalidate = 10;
 
+export default async function MoviesPage() {
+
+  const movies = await getMovies();
 
   console.log(`[movies] rendered ${movies.length} movies`);
 

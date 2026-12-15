@@ -1,6 +1,8 @@
 import { TopMovies } from "@/components/top-movie";
 import { Suspense } from "react";
 
+export const dynamic = "force-dynamic";
+
 export default function Home() {
   return (
     <main className="mx-auto w-full max-w-2xl p-8">
