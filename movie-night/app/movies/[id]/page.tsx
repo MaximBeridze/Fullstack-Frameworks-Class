@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getMovie, getMovies, parseId } from "@/lib/movies";
 import { ShortlistButton } from "@/components/shortlist-button";
+import { VoteButton } from "@/components/vote-button";
 
 export const dynamicParams = false;
 
@@ -41,6 +42,7 @@ export default async function MoviePage({ params }: PageProps<"/movies/[id]">) {
         Rendered at {new Date().toISOString()}
       </p>
       <ShortlistButton movieTitle={movie.title} />
+      <VoteButton movieId={movie.id} />
       <Link href="/movies" className="mt-6 inline-block underline">
         Back to all movies
       </Link>

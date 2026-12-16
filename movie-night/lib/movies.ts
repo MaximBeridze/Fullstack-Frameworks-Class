@@ -1,6 +1,6 @@
 import "server-only";
 
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { cache } from "react";
 
@@ -27,6 +27,15 @@ async function read<T>(file: string): Promise<T> {
   const contents = await readFile(filePath, "utf8");
 
   return JSON.parse(contents);
+}
+
+async function write(file: string, data: unknown): Promise<void> {
+  const filePath = path.join(process.cwd(), "data", file);
+
+  await writeFile(
+    filePath,
+    JSON.stringify(data, null, 2) + "\n"
+  );
 }
 
 const LATENCY_MS = Number(process.env.DEMO_LATENCY_MS ?? 800);
@@ -64,4 +73,28 @@ export async function getVotes(): Promise<VoteResults> {
 
 export function parseId(value: string): number | null {
   return /^[1-9]\d*$/.test(value) ? Number(value) : null;
+}
+
+export async function addVote(
+  movieId: number
+): Promise<Vote | undefined> {
+  const movies = await read<Movie[]>("movies.json");
+
+  if (!movies.some((movie) => movie.id === movieId)) {
+    return undefined;
+  }
+
+  const votes = await read<Vote[]>("votes.json");
+
+  let vote = votes.find((v) => v.movieId === movieId);
+
+  if (!vote) {
+    vote = { movieId, count: 0 };
+    votes.push(vote);
+  }
+
+  vote.count += 1
+  await write("votes.json", votes)
+
+  return vote;
 }
