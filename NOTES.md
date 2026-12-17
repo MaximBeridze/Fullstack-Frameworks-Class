@@ -227,3 +227,27 @@ TopMovies is a Server Component, so it can call the server-only data layer direc
 The browser now fetches the relative URL /api/movies. It uses the same scheme, host, and port as the page, so the browser supplies the origin automatically. We no longer need NEXT_PUBLIC_MOVIES_API_URL or CORS permissions for a separate server on port 4001.
 
 POST /api/movies returns 405 Method Not Allowed because the route exists but only exports a GET handler. There is no POST handler for that endpoint at this stage.
+
+------------------------
+
+**Lab 5, part 2**
+
+### 1. Why does the API check the rating if the form only offers 1 to 5?
+
+The dropdown limits what I can select in the browser, but I can send a request straight to the API without opening the form. This PowerShell command sends a valid name and review with a rating of 7. The API should return `422` with an error for `rating` and leave the reviews unchanged.
+
+```powershell
+'{"author":"Sam","rating":7,"text":"Great dream heist."}' | curl.exe -i -X POST -H "Content-Type: application/json" --data-binary '@-' http://localhost:3000/api/movies/2/reviews
+```
+
+### 2. What happens without `revalidatePath()` and what does `router.refresh()` do?
+
+Without `revalidatePath()`, the API still saves the review in `data/reviews.json`, but the static page at `/movies/2` can keep showing the old list. `router.refresh()` asks the server for the page again without reloading the whole browser tab. It doesn't clear the server's cache, so it can get the same old list back.
+
+The POST handler calls `revalidatePath("/movies/2")` after saving the review. That marks the page for regeneration on the next visit, so when the form calls `router.refresh()`, the server reads the updated reviews.
+
+### 3. Which files change when Prisma replaces the JSON files?
+
+The main change is in `lib/movies.ts`, where the functions will use Prisma queries instead of reading and writing JSON files. We'll add `lib/prisma.ts` for the database client, along with the Prisma schema, migrations and seed script. We'll keep `data/seed/` to populate the database and remove the three working JSON files and the old reset script.
+
+The pages, components, API routes, `lib/validate.ts` and `lib/http.ts` can stay the same because the functions in `lib/movies.ts` still take the same inputs and return the same data. For example, the movie page still calls `getReviews(movie.id)` and gets an array of reviews.

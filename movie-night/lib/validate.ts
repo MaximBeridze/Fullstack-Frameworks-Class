@@ -1,4 +1,5 @@
 export type FieldErrors = Record<string, string>;
+import type { ReviewInput } from "@/lib/movies";
 
 export type Validation<T> =
   | { ok: true; data: T }
@@ -35,5 +36,43 @@ export function validateVoteInput(
   return {
     ok: true,
     data: { movieId },
+  };
+}
+
+export function validateReviewInput(
+  body: unknown
+): Validation<ReviewInput> {
+  const input = asObject(body);
+  const fields: FieldErrors = {};
+
+  const author = typeof input.author === "string"
+    ? input.author.trim()
+    : "";
+
+  if (author.length < 2 || author.length > 40) {
+    fields.author = "Between 2 and 40 characters";
+  }
+
+  const rating = input.rating;
+
+  if (!isPositiveInteger(rating) || rating > 5) {
+    fields.rating = "A whole number from 1 to 5";
+  }
+
+  const text = typeof input.text === "string"
+    ? input.text.trim()
+    : "";
+
+  if (text.length < 10 || text.length > 500) {
+    fields.text = "Between 10 and 500 characters";
+  }
+
+  if (Object.keys(fields).length > 0) {
+    return { ok: false, fields };
+  }
+
+  return {
+    ok: true,
+    data: { author, rating: rating as number, text },
   };
 }

@@ -17,6 +17,17 @@ export type Vote = {
   count: number;
 };
 
+export type Review = {
+  id: number;
+  movieId: number;
+  author: string;
+  rating: number;
+  text: string;
+  createdAt: string;
+};
+
+export type ReviewInput = Pick<Review, "author" | "rating" | "text">;
+
 export type VoteResults = {
   votes: Vote[];
   countedAt: string;
@@ -97,4 +108,71 @@ export async function addVote(
   await write("votes.json", votes)
 
   return vote;
+}
+
+export async function getReviews(
+  movieId: number
+): Promise<Review[]> {
+  const reviews = await read<Review[]>("reviews.json");
+
+  return reviews.filter((review) => {
+    return review.movieId === movieId;
+  });
+}
+
+export async function createReview(
+  movieId: number,
+  input: ReviewInput
+): Promise<Review> {
+  const reviews = await read<Review[]>("reviews.json");
+
+  const review: Review = {
+    id: Math.max(0, ...reviews.map((r) => r.id)) + 1,
+    movieId,
+    ...input,
+    createdAt: new Date().toISOString(),
+  };
+
+  await write("reviews.json", [...reviews, review])
+
+  return review;
+}
+
+export async function updateReview(
+  movieId: number,
+  reviewId: number,
+  input: ReviewInput,
+): Promise<Review | undefined> {
+  const reviews = await read<Review[]>("reviews.json");
+
+  const review = reviews.find((r) => {
+    return r.id === reviewId && r.movieId === movieId;
+  });
+
+  if (!review) return undefined;
+
+  Object.assign(review, input);
+
+  await write("reviews.json", reviews)
+
+  return review;
+}
+
+export async function deleteReview(
+  movieId: number,
+  reviewId: number
+): Promise<boolean> {
+  const reviews = await read<Review[]>("reviews.json");
+
+  const remaining = reviews.filter((r) => {
+    return !(r.id === reviewId && r.movieId === movieId);
+  });
+
+  if (remaining.length === reviews.length) {
+    return false;
+  }
+
+  await write("reviews.json", remaining)
+
+  return true;
 }
